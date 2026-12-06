@@ -1,21 +1,37 @@
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
 const User = require('../models/User');
-const logger = require('../utils/logger');
+const { createAccessToken } = require('../utils/tokens');
+const { checkPassword } = require('../utils/passwordPolicy');
+const { recordActivty } = require('../utils/activity');
+
+const INVALID_LOGIN = {message: 'Invalid username/email or password'};
+
+// a real bcrypt hash of a throwaway string. Comparing against it when the user
+// doesn't exist makes "no such user" take as long as "wrong password"
+const DUMMY_HASH = bcrypt.hashSync('timing-equalizer-not-a-real-password', 12);
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
-
-const createToken = (user) =>
-    jwt.sign({id: user._id.toString()}, process.env.JWT_SECRET, {
-        algorithm: 'HS256',
-        expiresIn: '2h',
-    });
 
 // fields only sent to client
 const publicUser = (user) => ({
     id: user._id.toString(),
     username: user.username,
     email: user.email,
+    role: user.role,
+    mfaEnabled: Boolean(user.mfa?.enabled),
 });
+
+// the last step of EVERY successful login (password-only, or password + MFA)
+async function issueSession(req, res, user) {
+    await User.updateOne(
+        {_id: user._id},
+        { $set: {failedLoginAttempts: 0, lockUntil: null, lastLoginAt: new Date()}}
+    );
+    recordActivity(req, 'auth.login', {userId: user._id});
+    return res.json({ token: createAccessToken(user), user: publicUser(user)});
+}
+
+exports.issueSession = issueSession;
 
 exports.register = async (req, res) => {
     const { username, email, password } = req.body ?? {};
@@ -24,18 +40,20 @@ exports.register = async (req, res) => {
     if (![username, email, password].every(isNonEmptyString)) {
         return res.status(400).json({ message: 'Username, email, and password are required'});
     }
+
+    const problem = checkPassword(password, { username });
+    if (problem) return res.status(400).json({message: problem});
+
     try {
         // pick fields explicitly
         const user = await User.create({ username, email, password });
-        logger.info('User registered', { userId: user._id.toString(), username: user.username, ip: req.ip});
+        recordActivity(req, 'auth.register', { userId: user._id});
         return res.status(201).json({message: 'ACCOUNT CREATED'});
     } catch (err) {
         if (err.code === 11000) {
-            logger.warn('Registration conflict', { ip: req.ip });
             return res.status(409).json({ message: 'Username or email is already in use.'});
         }
         if (err.name === 'ValidationError') {
-            const firstError = Object.values(err.errors)[0];
             return res.status(400).json({ message: firstError.message });
         }
         throw err;
