@@ -12,4 +12,16 @@ api.interceptors.request.use((config) => {
     }
     return config;
 });
+
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const sentToken = Boolean(error.config?.headers?.Authorization);
+        if (error.response?.status === 401 && sentToken) {
+            window.dispatchEvent(new Event('auth:expired'));
+        }
+        return Promise.reject(error);
+    }
+);
+
 export default api
