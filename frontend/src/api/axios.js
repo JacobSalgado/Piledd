@@ -18,7 +18,9 @@ api.interceptors.response.use(
     (error) => {
         const sentToken = Boolean(error.config?.headers?.Authorization);
         if (error.response?.status === 401 && sentToken) {
-            window.dispatchEvent(new Event('auth:expired'));
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.assign('/login');
         }
         return Promise.reject(error);
     }

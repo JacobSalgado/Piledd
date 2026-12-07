@@ -4,7 +4,7 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
 function Login() {
-    const [formData, setFormData] = useState({ email: '', password: '' });
+    const [formData, setFormData] = useState({ identifier: '', password: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -34,7 +34,7 @@ function Login() {
             login(token, user);                 // save to context + localStorage
             navigate(redirectTo, { replace: true });     // replace so "Back" doesn't return to login
         } catch (err) {
-            setError(err.response?.data?.message || 'Invalid email or password');
+            setError(err.response?.data?.message || 'Invalid username/email or password');
         } finally {
             setLoading(false);
         }
@@ -48,12 +48,13 @@ function Login() {
                 {successMessage && <p className="success">{successMessage}</p>}
                 {error && <p className="error">{error}</p>}
 
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">Username or Email</label>
                 <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
+                    id="identifier"
+                    name="identifier"
+                    type="text"
+                    autComplete="username"
+                    value={formData.identifier}
                     onChange={handleChange}
                     required
                 />

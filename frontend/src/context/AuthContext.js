@@ -45,25 +45,14 @@ export function AuthProvider({ children }) {
     }, []);
 
     useEffect(() => {
-        if (!localStorage.getItem('token')) return;
-        let ignore = false;
-
-        api
-            .get('/auth/me')
-            .then((res) => {
-                if (!ignore) updateUser(res.data.user);
-            })
-            .catch(() => {
-
-            })
-            .finally(() => {
-                if (!ignore) setChecking(false);
-            });
-
-        return () => {
-            ignore = true;
-        };
-    }, [updateUser]);
+    if (!localStorage.getItem('token')) return;
+    api.get('/auth/me')
+      .then((res) => {
+        localStorage.setItem('user', JSON.stringify(res.data.user));
+        setUser(res.data.user);
+      })
+      .catch(() => {}); // a 401 is handled by the axios interceptor
+  }, []);
 
     // axios interceptor fires this when the server rejects token
     useEffect(() => {

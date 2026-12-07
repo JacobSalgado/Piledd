@@ -11,24 +11,28 @@ function Navbar() {
     };
 
     return (
-        <nav className="navbar">
-            <Link to="/" className="brand">Piledd</Link>
-            <div className="nav-links">
-                <NavLink to="/" end>Home</NavLink>
+    <nav className="navbar">
+      <Link to="/" className="brand">MyApp</Link>
+      <div className="nav-links">
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/browse">Browse</NavLink>
+        <NavLink to="/characters">Characters</NavLink>
 
-                {isAuthenticated ? (
-                    <>
-                        <span className="nav-user">Hi, {user.username}</span>
-                        <button className="btn-link" onClick={handleLogout}>Log Out</button>
-                    </>
-                ) : (
-                    <>
-                        <NavLink to="/login">Login</NavLink>
-                        <NavLink to="/register">Register</NavLink>
-                    </>
-                )}
-            </div>
-        </nav>
-    );
+        {isAuthenticated ? (
+          <>
+            {user.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
+            <NavLink to={`/u/${user.username}`}>My Profile</NavLink>
+            <NavLink to="/account">Account</NavLink>
+            <button className="btn-link" onClick={handleLogout}>Log Out</button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/login">Login</NavLink>
+            <NavLink to="/register">Register</NavLink>
+          </>
+        )}
+      </div>
+    </nav>
+  );
 }
 export default Navbar;
