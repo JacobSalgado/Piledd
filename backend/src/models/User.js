@@ -9,47 +9,37 @@ const LOCK_MINUTES = 15;
 const CASE_INSENSITIVE = { locale: 'en', strength: 2};
 
 const userSchema = new mongoose.Schema(
-    {
-        username: {
-            type: String,
-            required: [true, 'Username is required'],
-            unique: true,
-            trim: true,
-            minlength: [3, 'Username must be at least 3 characters.'],
-            maxlength: [30, 'Username must be at most 30 characters'],
-            match: [/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores.'],
-        },
-        email: {
-            type: String,
-            required: [true, 'Email is required.'],
-            unique: true,
-            trim: true,
-            lowercase: true,
-            maxlength: 254,
-            match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email.'],
-        },
-        password: {
-            type: String,
-            required: [true, 'Password is required.'],
-            minlength: [8, 'Password must be at least 8 characters'],
-            select: false,
-        },
-        role: {
-            type: String,
-            enum: ['user', 'admin'],
-            default: 'user'
-        },
-
-        // bumping this number invalidates every token issued before
-        tokenVersion: { type: Number, default: 0 },
-
-        failedLoginAttempts: { type: Number, default: 0, select: false},
-        lockUntil: { type: Date, default: null, select: false},
-        lastLoginAt: { type: Date, default: null},
-
-        reviewCount: { type: Number, default: 0},
+  {
+    username: {
+      type: String,
+      required: [true, 'Username is required.'],
+      unique: true,
+      trim: true,
+      lowercase: true, // "Jake" and "jake" are the same account
+      minlength: [3, 'Username must be at least 3 characters.'],
+      maxlength: [30, 'Username must be at most 30 characters.'],
+      match: [/^[a-z0-9_]+$/, 'Username can only contain letters, numbers, and underscores.'],
     },
-    { timestamps: true }
+    email: {
+      type: String,
+      required: [true, 'Email is required.'],
+      unique: true,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email.'],
+    },
+    password: {
+      type: String,
+      required: [true, 'Password is required.'],
+      minlength: [8, 'Password must be at least 8 characters.'],
+      select: false,
+    },
+    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    tokenVersion: { type: Number, default: 0 }, // incremented to revoke all sessions
+    lastLoginAt: { type: Date, default: null },
+  },
+  { timestamps: true }
 );
 
 // case-insensitive unique username so "user1" and "User1" can't both exist

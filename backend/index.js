@@ -7,6 +7,8 @@ const logger = require('./src/utils/logger');
 const requestLogger = require('./src/middleware/requestLogger');
 const sanitizeRequest = require('./src/middleware/sanitize');
 const errorHandler = require('./src/middleware/errorHandler');
+const { apiLimiter } = require('./src/middleware/rateLimits');
+
 const authRoutes = require('./src/routes/authRoutes');
 const mediaRoutes = require('./src/routes/mediaRoutes'); 
 
