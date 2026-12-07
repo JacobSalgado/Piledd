@@ -11,6 +11,8 @@ import AdminRoute from './components/AdminRoute';
 import Account from './pages/Account';
 import Admin from './pages/Admin';
 
+import Browse from './pages/Browse';
+
 import './App.css';
 
 function App() {
@@ -25,6 +27,7 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>}/>
           <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+          <Route path="/browse" elemnt={<Browse />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
