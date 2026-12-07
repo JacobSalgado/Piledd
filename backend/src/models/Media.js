@@ -10,11 +10,16 @@ const mediaSchema = new mongoose.Schema(
         coverUrl: { type: String, default: null},
         year: {type: Number, default: null},
         description: {type: String, default: ''},
+        ratingAvg: { type: Number, default: 0 },
+        ratingCount: { type: Number, default: 0 },
     },
     {timestamps: true}
 );
 
 // one document per title per source, which prevents duplicates
 mediaSchema.index({ source: 1, externalId: 1}, { unique: true});
+
+mediaSchema.index({ type: 1, ratingAvg: -1});
+mediaSchema.index({ title: 1});
 
 module.exports = mongoose.model('Media', mediaSchema);

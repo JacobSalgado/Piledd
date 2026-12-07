@@ -11,6 +11,7 @@ const errorHandler = require('./src/middleware/errorHandler');
 const authRoutes = require('./src/routes/authRoutes');
 const mediaRoutes = require('./src/routes/mediaRoutes'); 
 const adminRoutes = require('./src/routes/adminRoutes');
+const userRoutes = require('./src/routes/userRoutes');
 
 // refuse to start with missing config
 const REQUIRED_ENV = ['MONGO_URI', 'JWT_SECRET', 'CLIENT_ORIGIN'];
@@ -37,6 +38,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/routes', userRoutes);
 
 // 404 for unknown routes, then error handler
 app.use((req, res) => res.status(404).json({message: 'ROUTE NOT FOUND'}));

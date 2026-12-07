@@ -3,6 +3,7 @@ const Media = require('../models/Media');
 const mediaApis = require('../services/mediaApis');
 const cache = require('../utils/cache');
 const logger = require('../utils/logger');
+const { searchRegex, parsePaging, parseSort, paginate } = require('../utils/listQuery');
 
 const FEATURED_TTL = 30 * 60 * 1000; // 30 minutes
 const SEARCH_TTL = 10 * 60 * 1000; // 10 minutes
@@ -19,6 +20,16 @@ const SEARCHERS = {
     manga: mediaApis.searchManga,
 };
 
+const MEDIA_TYPES = ['book', 'manga', 'comic'];
+
+const MEDIA_SORTS = {
+    newest: { createdAt: -1, _id: -1},
+    title: { title: 1, _id: 1},
+    rating: { ratingAvg: -1, ratingCount: -1, _id: 1},
+    popular: { ratingCount: -1, _id: 1},
+    year: { year: -1, _id: 1},
+};
+
 const keyOf = (item) => `${item.source}:${item.externalId}`;
 
 // upserts title into mongoDB and returns them (with _id) in the original order
@@ -27,14 +38,18 @@ async function saveToCatalog(items) {
     if (unique.length === 0) return [];
 
     await Media.bulkWrite(
-        unique.map(({type, ...rest}) => ({
+        unique.map(({ description, ...fields }) => ({
             updateOne: {
-                filter: { source: rest.source, externalId: rest.externalId },
-                update: { $set: rest, $setOnInsert: { type } },
-                upsert: true,
+                filter: { source: fields.source, externalId: fields.externalId },
+                update: {
+                $set: fields, // title, authors, cover... refreshed every time
+                // only written when the document is first created:
+                $setOnInsert: { description, ratingAvg: 0, ratingCount: 0 },
             },
-        }))
-    );
+            upsert: true,
+        },
+    }))
+  );
 
     const docs = await Media.find({
         $or: unique.map(({source, externalId}) => ({source, externalId})),
@@ -104,3 +119,25 @@ exports.getById = async (req, res) => {
 
     return res.json({item});
 }
+
+// GET media type
+exports.listMedia = async (req, res) => {
+    const { q, type, minRating, sort } = req.query;
+    const filter = {};
+
+    const regex = searchRegex(q);
+    if (regex) filter.$or = [{title: regex}, {authors: regex}];
+
+    if (typeof type === 'string' && MEDIA_TYPES.includes(type)) filter.type = type;
+
+    const min = Number(minRating);
+    if (Number.isFinite(min) && min >= 1 && min <= 5) {
+        filter.ratingAvg = mongoose.trusted({$gte: min});
+    }
+
+    const paging = parsePaging(req.query);
+    const {sortKey, sort: sortSpec} = parseSort(sort, MEDIA_SORTS, 'newest');
+
+    const result = await paginate(Media, filter, { ...paging, sort: sortSpec});
+    res.json({...result, sort: sortKey});
+};
