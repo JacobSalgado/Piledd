@@ -6,7 +6,10 @@ import Register from './pages/Register'
 import NotFound from './pages/NotFound'
 
 import ProtectedRoute from './components/ProtectedRoute';
+import AdminRoute from './components/AdminRoute';
+
 import Account from './pages/Account';
+import Admin from './pages/Admin';
 
 import './App.css';
 
@@ -21,6 +24,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>}/>
+          <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
