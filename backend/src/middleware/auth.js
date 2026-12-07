@@ -34,4 +34,4 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
-module.exports = {requireAuth, requireRole};
+module.exports = {requireAuth, requireAdmin};
