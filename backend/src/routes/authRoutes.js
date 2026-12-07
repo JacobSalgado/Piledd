@@ -1,16 +1,28 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { auth } = require('../controllers/authController');
+const { register, login, me, changePassword, logoutAll } = require('../controllers/authController');
 // const mfa = require('../controllers/mfaController');
-const requireAuth = require('../middleware/auth');
-const authLimiter = require('../middleware/rateLimits');
+const { requireAuth } = require('../middleware/auth');
+const logger = require('../utils/logger');
 
 const router = express.Router();
 
-router.post('/register', authLimiter, auth.register);
-router.post('/login', authLimiter, auth.login);
-router.get('/me', requireAuth, auth.me);
-router.put('/password', requireAuth, authLimiter, auth.changePassword);
-router.post('/logout-all', requireAuth, auth.logoutAll);
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res, next, options) => {
+        logger.warn('Rate limit exceeded', { ip: req.ip, path: req.originalUrl });
+        res.status(options.statusCode).json({message: 'Too many attempts. Please try again later'});
+    }
+})
+
+router.post('/register', authLimiter, register);
+router.post('/login', authLimiter, login);
+router.get('/me', requireAuth, me);
+router.put('/password', requireAuth, authLimiter, changePassword);
+router.post('/logout-all', requireAuth, logoutAll);
 
 module.exports = router;

@@ -1,8 +1,8 @@
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const { createAccessToken } = require('../utils/tokens');
-const { checkPassword } = require('../utils/passwordPolicy');
-const { recordActivty } = require('../utils/activity');
+const { checkPassword } = require('../utils/validators');
+const { logActivity } = require('../utils/activity');
 
 const INVALID_LOGIN = {message: 'Invalid username/email or password'};
 
@@ -21,18 +21,6 @@ const publicUser = (user) => ({
     mfaEnabled: Boolean(user.mfa?.enabled),
 });
 
-// the last step of EVERY successful login (password-only, or password + MFA)
-async function issueSession(req, res, user) {
-    await User.updateOne(
-        {_id: user._id},
-        { $set: {failedLoginAttempts: 0, lockUntil: null, lastLoginAt: new Date()}}
-    );
-    recordActivity(req, 'auth.login', {userId: user._id});
-    return res.json({ token: createAccessToken(user), user: publicUser(user)});
-}
-
-exports.issueSession = issueSession;
-
 exports.register = async (req, res) => {
     const { username, email, password } = req.body ?? {};
 
@@ -41,47 +29,89 @@ exports.register = async (req, res) => {
         return res.status(400).json({ message: 'Username, email, and password are required'});
     }
 
-    const problem = checkPassword(password, { username });
+    const problem = passwordProblem(password, { username });
     if (problem) return res.status(400).json({message: problem});
 
     try {
         // pick fields explicitly
         const user = await User.create({ username, email, password });
-        recordActivity(req, 'auth.register', { userId: user._id});
+        logActivity(req, 'REGISTER', { user });
         return res.status(201).json({message: 'ACCOUNT CREATED'});
     } catch (err) {
         if (err.code === 11000) {
             return res.status(409).json({ message: 'Username or email is already in use.'});
         }
         if (err.name === 'ValidationError') {
-            return res.status(400).json({ message: firstError.message });
+            return res.status(400).json({ message: Object.values(err.errors)[0].message });
         }
         throw err;
     }
 };
 
 exports.login = async (req, res) => {
-    const {email, password} = req.body ?? {};
+    const {identifier, password} = req.body ?? {};
 
-    if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
+    if (!isNonEmptyString(email) || !isNonEmptyString(password))  {
         return res.status(400).json({ message: 'Email and password are required.'});
     }
 
-    const user = await User.findOne({email: email.trim().toLowerCase()}).select('+password');
-    const valid = user ? await user.comparePassword(password) : false;
+    // usernames can't contain "@" so adding it means its an email
+    const id = identifier.trim().toLowerCase();
+    const filter = id.includes('@') ? { email: id} : { username: id};
+    const user = await User.findOne(filter).select('+password');
 
-    if (!valid) {
-        logger.warn('Failed login', { email, ip: req.ip });
-        // same message whether email or password was wrong
-        return res.status(401).json({ message: 'Inavlid email or password' });
+    let valid = false;
+    if (user) {
+        valid = await user.comparePassword(password);
+    } else {
+        await bcrypt.compare(password, DUMMY_HASH);
     }
 
-    logger.info('Successful login', { userId: user._id.toString(), ip: req.ip});
-    return res.json({token: createToken(user), user: publicUser(user)});
+    if (!valid) {
+        logActivity(req, 'LOGIN_FAILED', { user, details: { identifier: id }});
+        return res.status(401).json({ message: 'Invalid username/email or password' });
+    }
+
+    // TODO: MFA CHECK HERE
+
+    await User.updateOne({ _id: user._id }, {lastLoginAt: new Date() });
+    logActivity(req, 'LOGIN_SUCCESS', { user });
+    return res.json({ token: createAccessToken(user), user: publicUser(user)});
 };
 
 exports.me = async(req,res) => {
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({message: 'User not found'});
-    return res.json({user: publicUser(user)});
+    res.json({user: publicUser(req.user)});
+};
+
+exports.changePassword = async(req, res) => {
+    const { currentPassword, newPassword } = req.body ?? {};
+
+  if (!isNonEmptyString(currentPassword)) {
+    return res.status(400).json({ message: 'Current password is required.' });
+  }
+  const problem = passwordProblem(newPassword);
+  if (problem) return res.status(400).json({ message: problem });
+
+  const user = await User.findById(req.userId).select('+password');
+
+  // 400, not 401: a 401 would make the frontend think the whole session is invalid
+  if (!(await user.comparePassword(currentPassword))) {
+    return res.status(400).json({ message: 'Current password is incorrect.' });
+  }
+  if (await user.comparePassword(newPassword)) {
+    return res.status(400).json({ message: 'New password must be different from the current one.' });
+  }
+
+    user.password = newPassword;    // the pre-save hook hashes it
+    user.tokenVersion += 1;     // every OTHER session is now invalid
+    await user.save();
+
+    logActivityActivity(req, 'auth.password_changed');
+    return res.json({message: 'Password updated', token: createAccessToken(user)});
+};
+
+exports.logoutAll = async (req,res) => {
+    await User.updateOne({_id: req.userId}, { $inc: {tokenVersion: 1}});
+    logActivity(req, 'LOGOUT ALL', { user: req.user });
+    res.json({message: 'Signed out of all sessions'});
 };

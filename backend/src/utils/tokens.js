@@ -12,8 +12,10 @@ function createAccessToken(user) {
   );
 }
 
-function verifyAccessToken(token) {
-    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: [ALGORITHM], audience: API_AUDIENCE})
+function verifyToken(token, expectedType) {
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256']});
+    if (payload.typ !== expectedType) throw new Error('Wrong token type');
+    return payload;
 }
 
-module.exports = { createAccessToken, verifyAccessToken };
+module.exports = { createAccessToken, verifyToken };
