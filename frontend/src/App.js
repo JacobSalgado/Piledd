@@ -15,6 +15,8 @@ import Browse from './pages/Browse';
 
 import TitlePage from './pages/TitlePage';
 
+import Characters from './pages/Characters';
+
 import './App.css';
 
 function App() {
@@ -31,6 +33,8 @@ function App() {
           <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
           <Route path="/browse" elemnt={<Browse />} />
           <Route path="/title/:id" element={<TitlePage />} />
+          <Route path="/characters" element={<Characters />} />
+          <Route path="/u/:username" element={<Profile />}/>
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

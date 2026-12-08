@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import StarRating from '../components/StarRating';
 import ReviewForm from '../components/ReviewForm';
 import ReviewCard from '../components/ReviewCard';
-// import CharacterList from '../components/CharacterList'; // Phase 5
+import CharacterList from '../components/CharacterList'; 
 
 function TitlePage() {
   const { id } = useParams();
@@ -61,7 +61,7 @@ function TitlePage() {
         </div>
       </div>
 
-      {/* Phase 5: <CharacterList mediaId={id} /> */}
+      { <CharacterList mediaId={id} /> }
 
       <section>
         <h2>Reviews</h2>
