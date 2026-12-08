@@ -64,6 +64,29 @@ function fromJikan(manga) {
     };
 }
 
+function fromJikanCharacter(c) {
+  return {
+    source: 'jikan',
+    externalId: String(c.mal_id),
+    name: c.name ?? '',
+    imageUrl: c.images?.jpg?.image_url ?? null,
+  };
+}
+
+
+async function searchCharacters(query) {
+  const params = new URLSearchParams({ q: query, limit: String(LIMIT), order_by: 'favorites', sort: 'desc' });
+  const data = await fetchJson(`https://api.jikan.moe/v4/characters?${params}`);
+  return (data.data ?? []).map(fromJikanCharacter).filter((c) => c.name);
+}
+
+async function mangaCharacters(malId) {
+  // Only ever build URLs from validated values
+  if (!/^\d+$/.test(malId)) return [];
+  const data = await fetchJson(`https://api.jikan.moe/v4/manga/${malId}/characters`);
+  return (data.data ?? []).slice(0, LIMIT).map((entry) => fromJikanCharacter(entry.character)).filter((c) => c.name);
+}
+
 const asBook = (d) => fromOpenLibrary(d, 'book');
 const asComic = (d) => fromOpenLibrary(d, 'comic');
 
@@ -86,4 +109,4 @@ const searchBooks = (q) =>
 const searchManga = (q) => 
     fetchList(`${JIKAN}/manga`, { q, sfw: 'true' }, (d) => d.data, fromJikan);
 
-module.exports = { trendingBooks, graphicNovels, topManga, searchBooks, searchManga, UpstreamError };
+module.exports = { trendingBooks, graphicNovels, topManga, searchBooks, searchManga, searchCharacters, mangaCharacters, UpstreamError };
