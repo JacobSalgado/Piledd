@@ -4,6 +4,7 @@ import api from '../api/axios';
 import useDebounce from '../hooks/useDebounce';
 import MediaCard from '../components/MediaCard';
 import Pagination from '../components/Pagination';
+import ReviewCard from '../components/ReviewCard';
 
 
 // one config object per tab keeps the component generic

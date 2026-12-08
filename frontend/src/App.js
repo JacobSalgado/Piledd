@@ -13,6 +13,8 @@ import Admin from './pages/Admin';
 
 import Browse from './pages/Browse';
 
+import TitlePage from './pages/TitlePage';
+
 import './App.css';
 
 function App() {
@@ -28,6 +30,7 @@ function App() {
           <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>}/>
           <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
           <Route path="/browse" elemnt={<Browse />} />
+          <Route path="/title/:id" element={<TitlePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
