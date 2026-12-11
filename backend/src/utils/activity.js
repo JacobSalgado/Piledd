@@ -1,4 +1,3 @@
-const { Activity } = require('react');
 const ActivityLog = require('../models/ActivityLog');
 const logger = require('./logger');
 
