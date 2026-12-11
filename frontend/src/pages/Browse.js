@@ -5,6 +5,7 @@ import useDebounce from '../hooks/useDebounce';
 import MediaCard from '../components/MediaCard';
 import Pagination from '../components/Pagination';
 import ReviewCard from '../components/ReviewCard';
+import OnlineLookup from '../components/OnlineLookup';
 
 
 // one config object per tab keeps the component generic
@@ -152,6 +153,8 @@ function Browse() {
           <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => updateParams({ page: p })} />
         </>
       )}
+
+      {tab === 'titles' && <OnlineLookup query={debouncedText} type={searchParams.get('type') ?? ''} />}
     </div>
     );
 }

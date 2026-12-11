@@ -87,7 +87,7 @@ function Account() {
             <button className="btn" onClick={handleLogoutAll}>Log out of all devices</button>
         </section>
 
-        {/* Phase 6: <MfaSettings /> */}
+        { <MfaSettings /> }
         </div>
     );
 }
