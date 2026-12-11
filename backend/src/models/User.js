@@ -38,12 +38,25 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     tokenVersion: { type: Number, default: 0 }, // incremented to revoke all sessions
     lastLoginAt: { type: Date, default: null },
+    mfaEnabled: {
+        type: Boolean,
+        default: false
+    },
+    mfaSecret: {
+        type: String,
+        default: null,
+        select: false
+    },
+    mfaPendingSecret: {
+        type: String,
+        default: null,
+        select: false
+    },
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    lockUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true }
 );
-
-// case-insensitive unique username so "user1" and "User1" can't both exist
-userSchema.index({username: 1}, {unique: true, collation: CASE_INSENSITIVE});
 
 // hash password before saving
 userSchema.pre('save', async function () {
@@ -56,7 +69,7 @@ userSchema.methods.comparePassword = function(candidate) {
 };
 
 userSchema.methods.isLocked = function () {
-    return Boolean(this.lockedUntil && this.lockUntil > Date.now());
+    return Boolean(this.lockUntil && this.lockUntil > Date.now());
 };
 
 // returns true if this failure just locked the account
@@ -80,12 +93,12 @@ userSchema.statics.findByIdentifier = function (identifier) {
     const value = identifier.trim();
     const query = value.includes('@')
         ? this.findOne({ email: value.toLowerCase()})
-        : this.findOne({username: value}).collation(CASE_INSENSITIVE);
+        : this.findOne({username: value})
     return query.select('+password +failedLoginAttempts +lockUntil');
 };
 
 userSchema.statics.findByUsername = function (username) {
-    return this.findOne({username}).collation(CASE_INSENSITIVE);
+    return this.findOne({username});
 };
 
 module.exports = mongoose.model('User', userSchema);

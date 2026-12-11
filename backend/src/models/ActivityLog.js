@@ -8,12 +8,13 @@ const ACTIONS = [
   'MFA_ENABLED', 'MFA_DISABLED', 'MFA_FAILED',
 ];
 
-const activtySchema = new mongoose.Schema({
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null},
-    username: { type: String, enum: ACTIONS, required: true},
-    ip: { type: String, default: null},
+const activitySchema = new mongoose.Schema({
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    username: { type: String, default: null },
+    action: { type: String, enum: ACTIONS, required: true },
+    ip: { type: String, default: null },
     details: { type: Object, default: {} },
-    createdAt: { type: date, default: Date.now},
+    createdAt: { type: Date, default: Date.now },
 });
 
 // TIME TO LIVE index, mongoDB will delete entries automatically after 90 days

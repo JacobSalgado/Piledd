@@ -1,7 +1,7 @@
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const { createAccessToken, createMfaToken, verifyToken } = require('../utils/tokens');
-const { checkPassword } = require('../utils/validators');
+const { passwordProblem } = require('../utils/validators');
 const { logActivity } = require('../utils/activity');
 const { createMfaSetup, isValidCode } = require('../utils/mfa');
 
@@ -19,7 +19,7 @@ const publicUser = (user) => ({
     username: user.username,
     email: user.email,
     role: user.role,
-    mfaEnabled: Boolean(user.mfa?.enabled),
+    mfaEnabled: Boolean(user.mfaEnabled),
 });
 
 exports.register = async (req, res) => {
@@ -50,16 +50,18 @@ exports.register = async (req, res) => {
 };
 
 exports.login = async (req, res) => {
-    const {identifier, password} = req.body ?? {};
+    const { identifier, password } = req.body ?? {};
 
-    if (!isNonEmptyString(email) || !isNonEmptyString(password))  {
-        return res.status(400).json({ message: 'Email and password are required.'});
+    if (!isNonEmptyString(identifier) || !isNonEmptyString(password)) {
+        return res.status(400).json({ message: 'Username/email and password are required.' });
     }
 
-    // usernames can't contain "@" so adding it means its an email
-    const id = identifier.trim().toLowerCase();
-    const filter = id.includes('@') ? { email: id} : { username: id};
-    const user = await User.findOne(filter).select('+password');
+    const user = await User.findByIdentifier(identifier);
+
+    if (user?.isLocked()) {
+        logActivity(req, 'LOGIN_FAILED', { user, details: { reason: 'locked' } });
+        return res.status(423).json({ message: 'Account temporarily locked. Try again later.' });
+    }
 
     let valid = false;
     if (user) {
@@ -69,20 +71,21 @@ exports.login = async (req, res) => {
     }
 
     if (!valid) {
-        logActivity(req, 'LOGIN_FAILED', { user, details: { identifier: id }});
-        return res.status(401).json({ message: 'Invalid username/email or password' });
+        if (user) await user.registerFailedLogin();
+        logActivity(req, 'LOGIN_FAILED', { user, details: { identifier: identifier.trim().toLowerCase() } });
+        return res.status(401).json(INVALID_LOGIN);
     }
 
-    // TODO: MFA CHECK HERE
+    // correct password: clear the failure counter
+    await User.updateOne({ _id: user._id }, { failedLoginAttempts: 0, lockUntil: null });
 
     if (user.mfaEnabled) {
-        // password is correct, but no session until the code is verified
         return res.json({ mfaRequired: true, mfaToken: createMfaToken(user) });
     }
 
-    await User.updateOne({ _id: user._id }, {lastLoginAt: new Date() });
+    await User.updateOne({ _id: user._id }, { lastLoginAt: new Date() });
     logActivity(req, 'LOGIN_SUCCESS', { user });
-    return res.json({ token: createAccessToken(user), user: publicUser(user)});
+    return res.json({ token: createAccessToken(user), user: publicUser(user) });
 };
 
 exports.me = async(req,res) => {
@@ -112,14 +115,15 @@ exports.changePassword = async(req, res) => {
     user.tokenVersion += 1;     // every OTHER session is now invalid
     await user.save();
 
-    logActivityActivity(req, 'auth.password_changed');
+    logActivity(req, 'PASSWORD_CHANGED', { user });
     return res.json({message: 'Password updated', token: createAccessToken(user)});
 };
 
 exports.logoutAll = async (req,res) => {
     await User.updateOne({_id: req.userId}, { $inc: {tokenVersion: 1}});
-    logActivity(req, 'LOGOUT ALL', { user: req.user });
+    logActivity(req, 'LOGOUT_ALL', { user: req.user });
     res.json({message: 'Signed out of all sessions'});
+};
 
 // POST /api/auth/mfa/login
 exports.mfaLogin = async (req, res) => {
@@ -172,4 +176,27 @@ exports.mfaEnable = async (req, res) => {
     return res.json({message: 'MFA enabled.', token: createAccessToken(user), user: publicUser(user)});
 };
 
-};
+// POST /api/auth/mfa/disable
+exports.mfaDisable = async (req, res) => {
+    const { password, code } = req.body ?? {};
+    const user = await User.findById(req.userId).select('+password +mfaSecret');
+    if (!user.mfaEnabled) return res.status(400).json({message: 'MFA is not enabled'});
+
+    const ok =
+        isNonEmptyString(password) &&
+        (await user.comparePassword(password)) &&
+        (await isValidCode(user.mfaSecret, code));
+    
+    if (!ok) {
+        logActivity(req, 'MFA_FAILED', {user, details: { stage: 'disable'}});
+        return res.status(400).json({message: 'Password or code is incorrect'});
+    }
+
+    user.mfaEnabled = false;
+    user.mfaSecret = null;
+    user.tokenVersion += 1;
+    await user.save();
+
+    logActivity(req, 'MFA_DISABLED', { user });
+    return res.json({ message: 'MFA disabled.', token: createAccessToken(user), user: publicUser(user)});
+}

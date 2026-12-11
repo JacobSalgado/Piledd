@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const characterScehma = new mongoose.Schema(
+const characterSchema = new mongoose.Schema(
     {
         source: { type: String, enum: ['jikan'], required: true },
         externalId: { type: String, required: true },
