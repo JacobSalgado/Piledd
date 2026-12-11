@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { register, login, me, changePassword, logoutAll } = require('../controllers/authController');
+const { register, login, me, changePassword, logoutAll, mfaLogin, mfaSetup, mfaEnable, mfaDisable } = require('../controllers/authController');
 // const mfa = require('../controllers/mfaController');
 const { requireAuth } = require('../middleware/auth');
 const logger = require('../utils/logger');
@@ -21,6 +21,12 @@ const authLimiter = rateLimit({
 
 router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
+
+router.post('/mfa/login', authLimiter, mfaLogin);
+router.post('/mfa/setup', requireAuth, mfaSetup);
+router.post('/mfa/enable', requireAuth, authLimiter, mfaEnable);
+router.post('/mfa/disable', requireAuth, authLimiter, mfaDisable);
+
 router.get('/me', requireAuth, me);
 router.put('/password', requireAuth, authLimiter, changePassword);
 router.post('/logout-all', requireAuth, logoutAll);

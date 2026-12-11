@@ -109,16 +109,32 @@ exports.search = async (req, res) => {
 };
 
 // GET api media id
+// GET /api/media/:id
 exports.getById = async (req, res) => {
-    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
-        return res.status(400).json({message: 'Invalid ID'});
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid ID.' });
+  }
+
+  let item = await Media.findById(req.params.id).lean();
+  if (!item) return res.status(404).json({ message: 'Title not found.' });
+
+  // Lazy enrichment: fetch full details the first time anyone opens this title
+  if (item.source === 'openlibrary' && !item.detailsFetchedAt) {
+    try {
+      const details = await mediaApis.openLibraryWorkDetails(item.externalId);
+      item = await Media.findByIdAndUpdate(
+        item._id,
+        { ...(details ?? {}), detailsFetchedAt: new Date() },
+        { returnDocument: 'after' }
+      ).lean();
+    } catch (err) {
+      // The page still works without a description. detailsFetchedAt stays empty, so we retry next time.
+      logger.warn('Detail lookup failed', { mediaId: item._id.toString(), error: err.message });
     }
+  }
 
-    const item = await Media.findById(req.params.id).lean();
-    if (!item) return res.status(404).json({message: 'Title not found'});
-
-    return res.json({item});
-}
+  res.json({ item });
+};
 
 // GET media type
 exports.listMedia = async (req, res) => {

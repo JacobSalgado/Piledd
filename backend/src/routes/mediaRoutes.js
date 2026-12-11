@@ -8,6 +8,7 @@ const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const loadMedia = require('../middleware/loadMedia');
 const reviews = require('../controllers/reviewController');
+const characters = require('../controllers/characterController');
 
 router.get('/', listMedia);
 router.get('/featured', getFeatured);

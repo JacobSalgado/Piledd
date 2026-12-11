@@ -1,3 +1,5 @@
+const isNonEmptyString = (value) => typeof value === 'string' && value.trim()
+
 // small set of common passwords that are not acceptable
 const COMMON_PASSWORDS = new Set([
   'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
@@ -6,17 +8,15 @@ const COMMON_PASSWORDS = new Set([
 ]);
 
 // returns an error message, or null if the password is acceptable
-function checkPassword(password, { username } = {}) {
+function passwordProblem(password, { username } = {}) {
     if (typeof password !== 'string' || password.length === 0) return 'password is required';
     if (password.length < 8) return 'Password must be at least 8 characers.'
     // bcrypt only uses the first 72 BYTES; anthing after is silently ignored
     if (Buffer.byteLength(password, 'utf8') > 72) return 'Password is too long (72 bytes max)';
 
-    const lower = password.toLowerCase();
-    if (COMMON_PASSWORDS.has(lower)) return 'That password is too common. Please choose a different one'
-    if (username && lower.includes(username.toLowerCase())) return 'Password cannot contain your username'
+    if (COMMON_PASSWORDS.has(password.toLowerCase())) return 'That password is too common. Please choose another'
 
     return null;
 }
 
-module.exports = { checkPassword };
+module.exports = { isNonEmptyString, passwordProblem };

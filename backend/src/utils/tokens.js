@@ -18,4 +18,12 @@ function verifyToken(token, expectedType) {
     return payload;
 }
 
-module.exports = { createAccessToken, verifyToken };
+// short-lived proof that the password step succeeded
+function createMfaToken(user) {
+  return jwt.sign({ id: user._id.toString(), typ: 'mfa' }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: '5m',
+  });
+}
+
+module.exports = { createAccessToken, verifyToken, createMfaToken };
